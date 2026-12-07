@@ -1,0 +1,742 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLatLngMap(pt) {
+      return pt is map &&
+        pt.keys().hasAll(['lat', 'lng']) &&
+        pt.keys().hasOnly(['lat', 'lng']) &&
+        pt.lat is number &&
+        pt.lng is number &&
+        pt.lat >= -90 &&
+        pt.lat <= 90 &&
+        pt.lng >= -180 &&
+        pt.lng <= 180;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'officeRole', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'officeRole', 'createdAt']) &&
+        data.uid is string &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 100 &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 160 &&
+        data.officeRole is string &&
+        data.officeRole.size() >= 1 &&
+        data.officeRole.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFarm(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'region',
+          'cropType',
+          'cultivar',
+          'irrigationType',
+          'plantingDate',
+          'polygon',
+          'centroid',
+          'areaHectares',
+          'perimeterMeters',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'region',
+          'cropType',
+          'cultivar',
+          'irrigationType',
+          'plantingDate',
+          'polygon',
+          'centroid',
+          'areaHectares',
+          'perimeterMeters',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 120 &&
+        data.region is string &&
+        data.region.size() <= 120 &&
+        data.cropType is string &&
+        data.cropType.size() >= 1 &&
+        data.cropType.size() <= 80 &&
+        data.cultivar is string &&
+        data.cultivar.size() <= 80 &&
+        data.irrigationType is string &&
+        data.irrigationType.size() <= 80 &&
+        data.plantingDate is string &&
+        data.plantingDate.size() == 10 &&
+        data.plantingDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.polygon is list &&
+        data.polygon.size() >= 3 &&
+        data.polygon.size() <= 200 &&
+        isValidLatLngMap(data.polygon[0]) &&
+        isValidLatLngMap(data.centroid) &&
+        data.areaHectares is number &&
+        data.areaHectares > 0 &&
+        data.areaHectares <= 500000 &&
+        data.perimeterMeters is number &&
+        data.perimeterMeters > 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOperation(data, farmId) {
+      return data.keys().hasAll([
+          'farmId',
+          'ownerId',
+          'type',
+          'title',
+          'materialName',
+          'dosage',
+          'performedAt',
+          'notes',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'farmId',
+          'ownerId',
+          'type',
+          'title',
+          'materialName',
+          'dosage',
+          'performedAt',
+          'notes',
+          'createdAt'
+        ]) &&
+        data.farmId is string &&
+        data.farmId == farmId &&
+        data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        data.type in ['planting', 'spraying', 'fertilizing', 'biostimulant', 'irrigation', 'other'] &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 140 &&
+        data.materialName is string &&
+        data.materialName.size() <= 140 &&
+        data.dosage is string &&
+        data.dosage.size() <= 80 &&
+        data.performedAt is string &&
+        data.performedAt.size() == 10 &&
+        data.performedAt.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.notes is string &&
+        data.notes.size() <= 600 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAd(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'ownerName',
+          'shortCode',
+          'title',
+          'category',
+          'description',
+          'priceText',
+          'region',
+          'contactInfo',
+          'imageUrl',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'ownerName',
+          'shortCode',
+          'title',
+          'category',
+          'description',
+          'priceText',
+          'region',
+          'contactInfo',
+          'imageUrl',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        data.ownerName is string &&
+        data.ownerName.size() >= 1 &&
+        data.ownerName.size() <= 100 &&
+        data.shortCode is string &&
+        data.shortCode.size() >= 4 &&
+        data.shortCode.size() <= 12 &&
+        data.shortCode.matches('^[a-zA-Z0-9]+$') &&
+        data.title is string &&
+        data.title.size() >= 2 &&
+        data.title.size() <= 140 &&
+        data.category in [
+          'seeds',
+          'fertilizer',
+          'machinery',
+          'land',
+          'livestock',
+          'eggs',
+          'dairy',
+          'clothing',
+          'home_appliances',
+          'digital',
+          'farm_tools',
+          'labor',
+          'other'
+        ] &&
+        data.description is string &&
+        data.description.size() >= 5 &&
+        data.description.size() <= 1500 &&
+        data.priceText is string &&
+        data.priceText.size() >= 1 &&
+        data.priceText.size() <= 80 &&
+        data.region is string &&
+        data.region.size() >= 1 &&
+        data.region.size() <= 120 &&
+        data.contactInfo is string &&
+        data.contactInfo.size() >= 3 &&
+        data.contactInfo.size() <= 120 &&
+        data.imageUrl is string &&
+        data.imageUrl.size() <= 300 &&
+        (
+          data.imageUrl == '' ||
+          data.imageUrl.matches('^/uploads/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$') ||
+          data.imageUrl.matches('^https://.*$')
+        ) &&
+        data.status in ['active', 'sold'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == 'a.dehghan3469@gmail.com';
+    }
+
+    function isSafeImageUrl(url) {
+      return url is string &&
+        url.size() <= 300 &&
+        (
+          url == '' ||
+          url.matches('^/uploads/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$') ||
+          url.matches('^https://.*$')
+        );
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'caption', 'region', 'imageUrl', 'likeIds', 'createdAt']) &&
+        data.keys().hasOnly(['authorId', 'authorName', 'caption', 'region', 'imageUrl', 'likeIds', 'createdAt']) &&
+        data.authorId is string &&
+        data.authorId == request.auth.uid &&
+        data.authorName is string &&
+        data.authorName.size() >= 1 &&
+        data.authorName.size() <= 100 &&
+        data.caption is string &&
+        data.caption.size() >= 1 &&
+        data.caption.size() <= 1500 &&
+        data.region is string &&
+        data.region.size() <= 120 &&
+        isSafeImageUrl(data.imageUrl) &&
+        data.likeIds is list &&
+        data.likeIds.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPostComment(data, postId) {
+      return data.keys().hasAll(['postId', 'authorId', 'authorName', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['postId', 'authorId', 'authorName', 'text', 'createdAt']) &&
+        data.postId is string &&
+        data.postId == postId &&
+        data.authorId is string &&
+        data.authorId == request.auth.uid &&
+        data.authorName is string &&
+        data.authorName.size() >= 1 &&
+        data.authorName.size() <= 100 &&
+        data.text is string &&
+        data.text.size() >= 1 &&
+        data.text.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStory(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'caption', 'imageUrl', 'createdAt', 'expiresAt']) &&
+        data.keys().hasOnly(['authorId', 'authorName', 'caption', 'imageUrl', 'createdAt', 'expiresAt']) &&
+        data.authorId is string &&
+        data.authorId == request.auth.uid &&
+        data.authorName is string &&
+        data.authorName.size() >= 1 &&
+        data.authorName.size() <= 100 &&
+        data.caption is string &&
+        data.caption.size() <= 300 &&
+        isSafeImageUrl(data.imageUrl) &&
+        data.imageUrl.size() >= 1 &&
+        data.createdAt is timestamp &&
+        data.expiresAt is timestamp &&
+        data.expiresAt > data.createdAt;
+    }
+
+    function isValidNews(data) {
+      return data.keys().hasAll([
+          'authorId',
+          'authorName',
+          'title',
+          'summary',
+          'content',
+          'category',
+          'sourceName',
+          'isMinistrySpecial',
+          'imageUrl',
+          'publishedAt',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'authorId',
+          'authorName',
+          'title',
+          'summary',
+          'content',
+          'category',
+          'sourceName',
+          'isMinistrySpecial',
+          'imageUrl',
+          'publishedAt',
+          'createdAt'
+        ]) &&
+        data.authorId is string &&
+        data.authorId == request.auth.uid &&
+        data.authorName is string &&
+        data.authorName.size() >= 1 &&
+        data.authorName.size() <= 100 &&
+        data.title is string &&
+        data.title.size() >= 2 &&
+        data.title.size() <= 200 &&
+        data.summary is string &&
+        data.summary.size() >= 5 &&
+        data.summary.size() <= 400 &&
+        data.content is string &&
+        data.content.size() >= 10 &&
+        data.content.size() <= 5000 &&
+        data.category in ['agriculture', 'ministry_jihad', 'politics', 'economy', 'culture', 'social', 'art'] &&
+        data.sourceName is string &&
+        data.sourceName.size() >= 1 &&
+        data.sourceName.size() <= 120 &&
+        data.isMinistrySpecial is bool &&
+        isSafeImageUrl(data.imageUrl) &&
+        data.publishedAt is string &&
+        data.publishedAt.size() == 10 &&
+        data.publishedAt.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVideo(data) {
+      return data.keys().hasAll([
+          'authorId',
+          'authorName',
+          'title',
+          'platform',
+          'topic',
+          'videoUrl',
+          'description',
+          'durationText',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'authorId',
+          'authorName',
+          'title',
+          'platform',
+          'topic',
+          'videoUrl',
+          'description',
+          'durationText',
+          'createdAt'
+        ]) &&
+        data.authorId is string &&
+        data.authorId == request.auth.uid &&
+        data.authorName is string &&
+        data.authorName.size() >= 1 &&
+        data.authorName.size() <= 100 &&
+        data.title is string &&
+        data.title.size() >= 2 &&
+        data.title.size() <= 160 &&
+        data.platform in ['aparat', 'namasha', 'rubika', 'faradars', 'youtube', 'other'] &&
+        data.topic in ['agronomy', 'horticulture', 'irrigation', 'pests', 'nutrition', 'machinery'] &&
+        data.videoUrl is string &&
+        data.videoUrl.size() >= 8 &&
+        data.videoUrl.size() <= 500 &&
+        data.videoUrl.matches('^https://.*$') &&
+        data.description is string &&
+        data.description.size() <= 600 &&
+        data.durationText is string &&
+        data.durationText.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTicket(data) {
+      return data.keys().hasAll([
+          'authorId',
+          'authorName',
+          'subject',
+          'category',
+          'description',
+          'imageUrl',
+          'visibility',
+          'farmName',
+          'status',
+          'adminReply',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'authorId',
+          'authorName',
+          'subject',
+          'category',
+          'description',
+          'imageUrl',
+          'visibility',
+          'farmName',
+          'status',
+          'adminReply',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.authorId is string &&
+        data.authorId == request.auth.uid &&
+        data.authorName is string &&
+        data.authorName.size() >= 1 &&
+        data.authorName.size() <= 100 &&
+        data.subject is string &&
+        data.subject.size() >= 2 &&
+        data.subject.size() <= 140 &&
+        data.category in ['pest', 'weed', 'disease', 'soil_nutrition', 'irrigation', 'machinery', 'other'] &&
+        data.description is string &&
+        data.description.size() >= 5 &&
+        data.description.size() <= 1500 &&
+        isSafeImageUrl(data.imageUrl) &&
+        data.visibility in ['private', 'public'] &&
+        data.farmName is string &&
+        data.farmName.size() <= 120 &&
+        data.status in ['open', 'answered'] &&
+        data.adminReply is string &&
+        data.adminReply.size() <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTicketReply(data, ticketId) {
+      return data.keys().hasAll(['ticketId', 'authorId', 'authorName', 'text', 'isExpert', 'createdAt']) &&
+        data.keys().hasOnly(['ticketId', 'authorId', 'authorName', 'text', 'isExpert', 'createdAt']) &&
+        data.ticketId is string &&
+        data.ticketId == ticketId &&
+        data.authorId is string &&
+        data.authorId == request.auth.uid &&
+        data.authorName is string &&
+        data.authorName.size() >= 1 &&
+        data.authorName.size() <= 100 &&
+        data.text is string &&
+        data.text.size() >= 1 &&
+        data.text.size() <= 600 &&
+        data.isExpert is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isFarmOwner(farmId) {
+      return get(/databases/$(database)/documents/farms/$(farmId)).data.ownerId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'officeRole']);
+      allow delete: if false;
+    }
+
+    match /farms/{farmId} {
+      allow get: if isSignedIn() && isValidId(farmId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isValidId(farmId) &&
+        isValidFarm(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(farmId) &&
+        existing().ownerId == request.auth.uid &&
+        isValidFarm(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['plantingDate', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['polygon', 'centroid', 'areaHectares', 'perimeterMeters', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'region', 'cropType', 'cultivar', 'irrigationType', 'plantingDate', 'updatedAt'])
+        );
+      allow delete: if isSignedIn() && isValidId(farmId) && existing().ownerId == request.auth.uid;
+
+      match /operations/{operationId} {
+        allow get: if isSignedIn() &&
+          isValidId(farmId) &&
+          isValidId(operationId) &&
+          existing().ownerId == request.auth.uid &&
+          isFarmOwner(farmId);
+        allow list: if isSignedIn() &&
+          existing().ownerId == request.auth.uid &&
+          isFarmOwner(farmId);
+        allow create: if isSignedIn() &&
+          isValidId(farmId) &&
+          isValidId(operationId) &&
+          isValidOperation(incoming(), farmId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/farms/$(farmId)) &&
+          isFarmOwner(farmId);
+        allow update: if isSignedIn() &&
+          isValidId(farmId) &&
+          isValidId(operationId) &&
+          existing().ownerId == request.auth.uid &&
+          isFarmOwner(farmId) &&
+          isValidOperation(incoming(), farmId) &&
+          incoming().farmId == existing().farmId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'materialName',
+            'dosage',
+            'performedAt',
+            'notes'
+          ]);
+        allow delete: if isSignedIn() &&
+          isValidId(farmId) &&
+          isValidId(operationId) &&
+          existing().ownerId == request.auth.uid &&
+          isFarmOwner(farmId);
+      }
+    }
+
+    match /ads/{adId} {
+      allow get: if isSignedIn() && isValidId(adId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() &&
+        isValidId(adId) &&
+        isValidAd(incoming()) &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(adId) &&
+        existing().ownerId == request.auth.uid &&
+        isValidAd(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().shortCode == existing().shortCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'category',
+          'description',
+          'priceText',
+          'region',
+          'contactInfo',
+          'imageUrl',
+          'status',
+          'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(adId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() &&
+        isValidId(postId) &&
+        isValidPost(incoming()) &&
+        incoming().likeIds.size() == 0 &&
+        incoming().createdAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(postId) &&
+        (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['likeIds']) &&
+            incoming().likeIds is list &&
+            incoming().likeIds.size() <= 500 &&
+            (
+              (
+                incoming().likeIds.size() == existing().likeIds.size() + 1 &&
+                incoming().likeIds.hasAll(existing().likeIds) &&
+                request.auth.uid in incoming().likeIds
+              ) ||
+              (
+                incoming().likeIds.size() + 1 == existing().likeIds.size() &&
+                existing().likeIds.hasAll(incoming().likeIds) &&
+                !(request.auth.uid in incoming().likeIds)
+              )
+            )
+          ) ||
+          (
+            existing().authorId == request.auth.uid &&
+            isValidPost(incoming()) &&
+            incoming().authorId == existing().authorId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'region'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(postId) && (existing().authorId == request.auth.uid || isAdmin());
+
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(commentId);
+        allow list: if isSignedIn() && isValidId(postId);
+        allow create: if isSignedIn() &&
+          isValidId(postId) &&
+          isValidId(commentId) &&
+          exists(/databases/$(database)/documents/posts/$(postId)) &&
+          isValidPostComment(incoming(), postId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isSignedIn() &&
+          isValidId(postId) &&
+          isValidId(commentId) &&
+          (existing().authorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    match /stories/{storyId} {
+      allow get: if isSignedIn() && isValidId(storyId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() &&
+        isValidId(storyId) &&
+        isValidStory(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(storyId) && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    match /news/{newsId} {
+      allow get: if isSignedIn() && isValidId(newsId);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() &&
+        isValidId(newsId) &&
+        isValidNews(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(newsId) &&
+        isValidNews(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'content', 'category', 'sourceName', 'isMinistrySpecial', 'imageUrl', 'publishedAt']);
+      allow delete: if isAdmin() && isValidId(newsId);
+    }
+
+    match /videos/{videoId} {
+      allow get: if isSignedIn() && isValidId(videoId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() &&
+        isValidId(videoId) &&
+        isValidVideo(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(videoId) && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    match /tickets/{ticketId} {
+      allow get: if isSignedIn() &&
+        isValidId(ticketId) &&
+        (existing().visibility == 'public' || existing().authorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+        (existing().visibility == 'public' || existing().authorId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(ticketId) &&
+        isValidTicket(incoming()) &&
+        incoming().status == 'open' &&
+        incoming().adminReply == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(ticketId) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().status in ['open', 'answered'] &&
+        incoming().adminReply is string &&
+        incoming().adminReply.size() <= 1000 &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminReply', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(ticketId) && (existing().authorId == request.auth.uid || isAdmin());
+
+      match /replies/{replyId} {
+        allow get: if isSignedIn() &&
+          isValidId(ticketId) &&
+          isValidId(replyId) &&
+          (
+            get(/databases/$(database)/documents/tickets/$(ticketId)).data.visibility == 'public' ||
+            get(/databases/$(database)/documents/tickets/$(ticketId)).data.authorId == request.auth.uid ||
+            isAdmin()
+          );
+        allow list: if isSignedIn() &&
+          isValidId(ticketId) &&
+          (
+            get(/databases/$(database)/documents/tickets/$(ticketId)).data.visibility == 'public' ||
+            get(/databases/$(database)/documents/tickets/$(ticketId)).data.authorId == request.auth.uid ||
+            isAdmin()
+          );
+        allow create: if isSignedIn() &&
+          isValidId(ticketId) &&
+          isValidId(replyId) &&
+          exists(/databases/$(database)/documents/tickets/$(ticketId)) &&
+          isValidTicketReply(incoming(), ticketId) &&
+          incoming().createdAt == request.time &&
+          (incoming().isExpert == false || isAdmin()) &&
+          (
+            get(/databases/$(database)/documents/tickets/$(ticketId)).data.visibility == 'public' ||
+            get(/databases/$(database)/documents/tickets/$(ticketId)).data.authorId == request.auth.uid ||
+            isAdmin()
+          );
+        allow update: if false;
+        allow delete: if isSignedIn() &&
+          isValidId(ticketId) &&
+          isValidId(replyId) &&
+          (existing().authorId == request.auth.uid || isAdmin());
+      }
+    }
+  }
+}

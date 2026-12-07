@@ -1,0 +1,451 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Farmer or agricultural consultant profile authenticated via Firebase Auth.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "officeRole": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "officeRole", "createdAt"]
+    },
+    "Farm": {
+      "title": "Farm",
+      "description": "Drawn agricultural parcel polygon and agronomic profile owned by a farmer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "cropType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "cultivar": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "irrigationType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "plantingDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "polygon": {
+          "type": "array",
+          "description": "List of { lat, lng } boundary vertices (3 to 200)."
+        },
+        "centroid": {
+          "type": "object",
+          "description": "Centroid coordinate { lat, lng }."
+        },
+        "areaHectares": {
+          "type": "number"
+        },
+        "perimeterMeters": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "region",
+        "cropType",
+        "cultivar",
+        "irrigationType",
+        "plantingDate",
+        "polygon",
+        "centroid",
+        "areaHectares",
+        "perimeterMeters",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FarmOperation": {
+      "title": "FarmOperation",
+      "description": "Agronomic field operation logged under a farm (planting, spraying, fertilizing, biostimulant, irrigation).",
+      "type": "object",
+      "properties": {
+        "farmId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["planting", "spraying", "fertilizing", "biostimulant", "irrigation", "other"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "materialName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "dosage": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "performedAt": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "farmId",
+        "ownerId",
+        "type",
+        "title",
+        "materialName",
+        "dosage",
+        "performedAt",
+        "notes",
+        "createdAt"
+      ]
+    },
+    "ClassifiedAd": {
+      "title": "ClassifiedAd",
+      "description": "Agricultural and rural marketplace classified advertisement with short shareable code.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "shortCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 12,
+          "pattern": "^[a-zA-Z0-9]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "seeds",
+            "fertilizer",
+            "machinery",
+            "land",
+            "livestock",
+            "eggs",
+            "dairy",
+            "clothing",
+            "home_appliances",
+            "digital",
+            "farm_tools",
+            "labor",
+            "other"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "priceText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "region": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "contactInfo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "sold"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerName",
+        "shortCode",
+        "title",
+        "category",
+        "description",
+        "priceText",
+        "region",
+        "contactInfo",
+        "imageUrl",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Farmer community photo/experience post with likes and comments.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "caption": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "region": { "type": "string", "maxLength": 120 },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "likeIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "caption", "region", "imageUrl", "likeIds", "createdAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Comment on a community post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "authorId", "authorName", "text", "createdAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "24-hour expiring field story.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "caption": { "type": "string", "maxLength": 300 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "caption", "imageUrl", "createdAt", "expiresAt"]
+    },
+    "NewsArticle": {
+      "title": "NewsArticle",
+      "description": "News article across agriculture, Ministry of Jihad, politics, economy, culture, social, and art.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "summary": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "content": { "type": "string", "minLength": 10, "maxLength": 5000 },
+        "category": {
+          "type": "string",
+          "enum": ["agriculture", "ministry_jihad", "politics", "economy", "culture", "social", "art"]
+        },
+        "sourceName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "isMinistrySpecial": { "type": "boolean" },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "publishedAt": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "title",
+        "summary",
+        "content",
+        "category",
+        "sourceName",
+        "isMinistrySpecial",
+        "imageUrl",
+        "publishedAt",
+        "createdAt"
+      ]
+    },
+    "VideoItem": {
+      "title": "VideoItem",
+      "description": "Educational Persian agricultural video from Aparat, Namasha, Rubika, Faradars, or other platforms.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "platform": { "type": "string", "enum": ["aparat", "namasha", "rubika", "faradars", "youtube", "other"] },
+        "topic": { "type": "string", "enum": ["agronomy", "horticulture", "irrigation", "pests", "nutrition", "machinery"] },
+        "videoUrl": { "type": "string", "minLength": 8, "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 600 },
+        "durationText": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "title", "platform", "topic", "videoUrl", "description", "durationText", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Technical office issue or consultation request with optional private or public visibility.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["pest", "weed", "disease", "soil_nutrition", "irrigation", "machinery", "other"] },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "visibility": { "type": "string", "enum": ["private", "public"] },
+        "farmName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["open", "answered"] },
+        "adminReply": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "subject",
+        "category",
+        "description",
+        "imageUrl",
+        "visibility",
+        "farmName",
+        "status",
+        "adminReply",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TicketReply": {
+      "title": "TicketReply",
+      "description": "Public interaction reply on a public support request.",
+      "type": "object",
+      "properties": {
+        "ticketId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "isExpert": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ticketId", "authorId", "authorName", "text", "isExpert", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private farmer/consultant profile documents keyed by Firebase Auth UID."
+    },
+    "/farms/{farmId}": {
+      "schema": { "$ref": "#/entities/Farm" },
+      "description": "Agricultural parcel polygons and metadata owned by authenticated farmers."
+    },
+    "/farms/{farmId}/operations/{operationId}": {
+      "schema": { "$ref": "#/entities/FarmOperation" },
+      "description": "Field operations subcollection belonging to a parent farm parcel."
+    },
+    "/ads/{adId}": {
+      "schema": { "$ref": "#/entities/ClassifiedAd" },
+      "description": "Classified ads posted by authenticated Mahourjan users."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Community feed posts."
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Comments under community feed posts."
+    },
+    "/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "24-hour expiring stories."
+    },
+    "/news/{newsId}": {
+      "schema": { "$ref": "#/entities/NewsArticle" },
+      "description": "News articles managed by admins."
+    },
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/VideoItem" },
+      "description": "Educational agricultural video embeds."
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Technical office consultation requests (private or public)."
+    },
+    "/tickets/{ticketId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/TicketReply" },
+      "description": "Community and expert replies on support tickets."
+    }
+  }
+}
