@@ -1,12 +1,10 @@
 {
-  "projectId": "savvy-transformer-j1w5c",
-  "appId": "1:47699997364:web:8d2cd49134d7aa0c381de1",
-  "apiKey": "AIzaSyBGJePMpH0Rh7rKRJ-l3YFFYg8nxT-ka2s",
-  "authDomain": "savvy-transformer-j1w5c.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-7302943b-c93a-4234-a707-417d24750877",
-  "storageBucket": "savvy-transformer-j1w5c.firebasestorage.app",
-  "messagingSenderId": "47699997364",
-  "measurementId": "",
-  "oAuthClientId": "47699997364-26tbaq2568aa8iti19go36k4ao3oug2u.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "apiKey": "AIzaSyBTYCQB7_OjsBXiSX9e6bxuf45SxSknR4Y",
+  "authDomain": "khabarmahoor.firebaseapp.com",
+  "projectId": "khabarmahoor",
+  "storageBucket": "khabarmahoor.firebasestorage.app",
+  "messagingSenderId": "728656667564",
+  "appId": "1:728656667564:web:bad5ee52222c3776291009",
+  "measurementId": "G-784X40P2TL",
+  "firestoreDatabaseId": "(default)"
 }
