@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
-import { signInWithPopup } from 'firebase/auth';
-import { Sprout, Sun, Moon, ShieldCheck, Layers, CloudSun, LogIn, Download, FileCode2 } from 'lucide-react';
+import {
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+} from 'firebase/auth';
+import { Sprout, Sun, Moon, ShieldCheck, Layers, CloudSun, LogIn } from 'lucide-react';
 import { auth, googleProvider } from '../firebase';
 
 interface AuthGateProps {
@@ -11,6 +15,9 @@ interface AuthGateProps {
 export const AuthGate: React.FC<AuthGateProps> = ({ theme, onToggleTheme }) => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
   const handleGoogleSignIn = async () => {
     setError(null);
@@ -20,12 +27,41 @@ export const AuthGate: React.FC<AuthGateProps> = ({ theme, onToggleTheme }) => {
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg.includes('popup-closed-by-user') || msg.includes('cancelled-popup-request')) {
-        setError('پنجره ورود گوگل بسته شد. برای ادامه مجدداً تلاش کنید.');
+        setError('پنجره ورود گوگل بسته شد.');
       } else if (msg.includes('popup-blocked')) {
-        setError('مرورگر اجازه باز شدن پنجره ورود را نداد. لطفاً Popup را مجاز کنید.');
+        setError('مرورگر پنجره ورود را مسدود کرد.');
       } else {
-        setError('خطا در ورود با حساب گوگل. لطفاً اتصال اینترنت خود را بررسی کنید.');
+        setError('ورود با گوگل در این شبکه ممکن نیست. از ایمیل و رمز استفاده کنید.');
       }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEmailAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      if (mode === 'login') {
+        await signInWithEmailAndPassword(auth, email.trim(), password);
+      } else {
+        if (password.length < 6) {
+          setError('رمز باید حداقل ۶ کاراکتر باشد.');
+          setLoading(false);
+          return;
+        }
+        await createUserWithEmailAndPassword(auth, email.trim(), password);
+      }
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || '';
+      if (code.includes('email-already-in-use')) setError('این ایمیل قبلاً ثبت شده. وارد شوید.');
+      else if (code.includes('invalid-email')) setError('ایمیل معتبر نیست.');
+      else if (code.includes('user-not-found') || code.includes('wrong-password') || code.includes('invalid-credential'))
+        setError('ایمیل یا رمز اشتباه است.');
+      else if (code.includes('weak-password')) setError('رمز خیلی ضعیف است.');
+      else setError('خطا در ورود. اتصال اینترنت را بررسی کنید.');
+    } finally {
       setLoading(false);
     }
   };
@@ -37,140 +73,127 @@ export const AuthGate: React.FC<AuthGateProps> = ({ theme, onToggleTheme }) => {
           <Sprout className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
           <span className="text-lg font-bold tracking-tight">ماهورجان</span>
         </div>
-
-        <nav className="hidden md:flex items-center gap-6 text-sm text-slate-600 dark:text-slate-400">
-          <span className="whitespace-nowrap shrink-0">ترسیم پلیگون مزرعه</span>
-          <span className="whitespace-nowrap shrink-0">هواشناسی کشاورزی</span>
-          <span className="whitespace-nowrap shrink-0">پایش ماهواره‌ای NDVI</span>
-          <span className="whitespace-nowrap shrink-0">بازار و آگهی کشاورزی</span>
-        </nav>
-
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label="تغییر تم روشن و تیره"
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          >
-            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={handleGoogleSignIn}
-            disabled={loading}
-            className="px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
-          >
-            ورود با حساب گوگل
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          className="p-2 rounded-lg border border-slate-200 dark:border-slate-700"
+          aria-label="تغییر تم"
+        >
+          {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+        </button>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-12 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-        <section className="lg:col-span-7 space-y-6">
-          <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-            دفتر فنی مهندسی و مشاوره کشاورزی ماهورجان · سامانه هوشمند پایش مزارع و بازار کشاورزی
-          </p>
-          <h1 className="text-3xl md:text-4xl font-extrabold leading-tight text-slate-900 dark:text-white [text-wrap:balance]">
-            مدیریت دقیق مزرعه از ترسیم نقشه تا پایش ماهواره‌ای اثر سمپاشی و کوددهی
-          </h1>
-          <p className="text-base leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">
-            مرز قطعات زراعی و باغی خود را روی تصاویر ماهواره‌ای ترسیم کنید، داده‌های زنده هواشناسی
-            کشاورزی و پنجره سمپاشی را با تقویم شمسی رصد کنید و اثر واقعی هر نوبت کوددهی، سمپاشی و
-            تقویتی را در شاخص سبزینگی NDVI ببینید.
-          </p>
-
-          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                <Layers className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-                <span>ترسیم دقیق ماهواره‌ای</span>
-              </div>
-              <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                ذخیره ابری پلیگون مزارع در فضای امن کاربری و محاسبه خودکار مساحت به هکتار.
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                <CloudSun className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-                <span>هواشناسی کشاورزی</span>
-              </div>
-              <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                دمای و رطوبت خاک در سه عمق، تبخیر و تعرق مرجع ET0، تجمع GDD و هشدار پنجره سمپاشی.
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <span>سنجش اثر عملیات</span>
-              </div>
-              <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                مقایسه نموداری و نقشه‌ای سبزینگی قبل و بعد از تاریخ کاشت، کوددهی و محلول‌پاشی.
-              </p>
-            </div>
+      <main className="flex-1 flex items-center justify-center p-6">
+        <div className="w-full max-w-md space-y-6">
+          <div className="text-center space-y-2">
+            <h1 className="text-2xl font-bold">ورود به سامانه ماهورجان</h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              با ایمیل وارد شوید یا حساب جدید بسازید
+            </p>
           </div>
-        </section>
 
-        <section className="lg:col-span-5">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-7 space-y-6">
-            <div className="space-y-2">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                ورود به سامانه ماهورجان
-              </h2>
-              <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                تمام پلیگون‌های مزرعه، سوابق کاشت و سمپاشی، گزارش‌های سبزینگی و آگهی‌های شما با حساب گوگل در پایگاه داده ابری همگام‌سازی می‌شوند.
-              </p>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-sm">
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setMode('login')}
+                className={`flex-1 py-2 text-sm rounded-lg font-medium ${
+                  mode === 'login'
+                    ? 'bg-emerald-700 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600'
+                }`}
+              >
+                ورود
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('register')}
+                className={`flex-1 py-2 text-sm rounded-lg font-medium ${
+                  mode === 'register'
+                    ? 'bg-emerald-700 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600'
+                }`}
+              >
+                ثبت‌نام
+              </button>
             </div>
 
-            {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('ad') && (
-              <div className="p-3 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 text-xs text-emerald-800 dark:text-emerald-300">
-                شما از طریق لینک کوتاه یک آگهی وارد شده‌اید؛ پس از ورود، آگهی موردنظر بلافاصله نمایش داده می‌شود.
+            <form onSubmit={handleEmailAuth} className="space-y-3">
+              <div>
+                <label className="text-xs text-slate-500 mb-1 block">ایمیل</label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                  placeholder="name@example.com"
+                  dir="ltr"
+                />
               </div>
-            )}
+              <div>
+                <label className="text-xs text-slate-500 mb-1 block">رمز عبور</label>
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                  placeholder="حداقل ۶ کاراکتر"
+                  dir="ltr"
+                />
+              </div>
 
-            {error && (
-              <div className="p-3 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300">
-                {error}
+              {error && (
+                <div className="p-3 rounded-lg border border-rose-200 bg-rose-50 text-xs text-rose-700">
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3 text-sm font-semibold rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-60"
+              >
+                {loading ? 'لطفاً صبر کنید...' : mode === 'login' ? 'ورود' : 'ساخت حساب'}
+              </button>
+            </form>
+
+            <div className="relative py-2">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-200 dark:border-slate-700" />
               </div>
-            )}
+              <div className="relative flex justify-center text-xs">
+                <span className="px-2 bg-white dark:bg-slate-900 text-slate-400">یا</span>
+              </div>
+            </div>
 
             <button
               type="button"
               onClick={handleGoogleSignIn}
               disabled={loading}
-              className="w-full py-3 px-4 text-sm font-semibold rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 transition-colors flex items-center justify-center gap-2.5 disabled:opacity-60"
+              className="w-full py-3 px-4 text-sm font-semibold rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 disabled:opacity-60"
             >
               <LogIn className="w-4 h-4" />
-              <span>{loading ? 'در حال اتصال به گوگل...' : 'ورود با حساب گوگل (Google Sign-In)'}</span>
+              <span>ورود با گوگل (ممکن است در ایران کار نکند)</span>
             </button>
+          </div>
 
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                پس از ورود، می‌توانید روی نقشه ماهواره‌ای قطعه خود را ترسیم کنید یا با یک کلیک مزرعه
-                نمونه دشت قزوین را برای آزمایش امکانات بارگذاری نمایید.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <a
-                  href="/api/export/source-zip"
-                  download="mahour-agri-source.zip"
-                  className="px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors flex items-center justify-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-                  <span>دانلود کد کامل (ZIP)</span>
-                </a>
-                <a
-                  href="/api/export/standalone-html"
-                  download="mahour-agri-standalone.html"
-                  className="px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors flex items-center justify-center gap-1.5"
-                >
-                  <FileCode2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                  <span>دانلود فایل تکی (HTML)</span>
-                </a>
-              </div>
+          <div className="grid grid-cols-3 gap-3 text-center text-xs text-slate-500">
+            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
+              <Layers className="w-4 h-4 mx-auto mb-1 text-emerald-600" />
+              ترسیم مزرعه
+            </div>
+            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
+              <CloudSun className="w-4 h-4 mx-auto mb-1 text-sky-600" />
+              هواشناسی
+            </div>
+            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
+              <ShieldCheck className="w-4 h-4 mx-auto mb-1 text-amber-600" />
+              پایش NDVI
             </div>
           </div>
-        </section>
+        </div>
       </main>
     </div>
   );
