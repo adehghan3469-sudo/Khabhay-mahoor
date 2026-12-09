@@ -827,7 +827,7 @@ export default function App() {
 
           {activeTab === 'map' && (
             <>
-              <div className="h-[540px] lg:h-[600px] w-full">
+              <div className="h-[70vh] min-h-[560px] w-full">
                 <SatelliteMap
                   farms={farms}
                   selectedFarm={selectedFarm}
