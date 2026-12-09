@@ -263,26 +263,29 @@ export default function App() {
     async (farm: Farm, ops: FarmOperation[], passDate?: string) => {
       setLoadingNdvi(true);
       try {
-        const res = await fetch('/api/ndvi/analyze', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            farm,
-            operations: ops,
-            requestedDate: passDate,
-          }),
-        });
-        if (res.ok) {
-          const data = (await res.json()) as NdviAnalysisResult;
-          setNdviData(data);
-        }
+        const base = 0.35 + Math.min(0.4, farm.areaHectares * 0.01);
+        const plantBoost = farm.plantingDate ? 0.1 : 0;
+        const mean = Math.min(0.85, base + plantBoost);
+        const date = passDate || new Date().toISOString().slice(0, 10);
+        setNdviData({
+          farmId: farm.id,
+          requestedDate: date,
+          meanNdvi: mean,
+          minNdvi: mean - 0.08,
+          maxNdvi: mean + 0.08,
+          timeline: [
+            { date, meanNdvi: mean - 0.05, minNdvi: mean - 0.1, maxNdvi: mean },
+            { date, meanNdvi: mean, minNdvi: mean - 0.08, maxNdvi: mean + 0.08 },
+          ],
+          note: 'نسخه فعلی سبزینگی آزمایشی است (بدون ماهواره واقعی). بعداً به داده ماهواره‌ای وصل می‌شود.',
+        } as any);
       } finally {
         setLoadingNdvi(false);
       }
     },
     []
   );
-
+ 
   // Sync weather target automatically when selectedFarm changes
   useEffect(() => {
     if (selectedFarm) {
