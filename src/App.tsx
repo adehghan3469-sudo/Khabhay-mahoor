@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { fetchAgroWeather } from './services/weatherService';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import {
   Sprout,
@@ -227,18 +228,21 @@ export default function App() {
     }
   }, [authReady, user, refreshFarms]);
 
-  const loadWeatherForTarget = useCallback(
-    async (target: RegionalWeatherTarget, farmRef: Farm | null) => {
+      const loadWeatherForTarget = useCallback(
+    async (target: RegionalWeatherTarget, _farmRef: Farm | null) => {
       setLoadingWeather(true);
       setWeatherError(null);
       try {
-        const params = new URLSearchParams({
-          lat: String(target.lat),
-          lng: String(target.lng),
-          crop: target.mode === 'farm' && farmRef ? farmRef.cropType : 'گندم',
-          plantingDate:
-            target.mode === 'farm' && farmRef ? farmRef.plantingDate : todayIso(),
-        });
+        const data = await fetchAgroWeather(target.lat, target.lng);
+        setWeather(data);
+      } catch (err) {
+        setWeatherError(err instanceof Error ? err.message : 'خطا در دریافت هواشناسی');
+      } finally {
+        setLoadingWeather(false);
+      }
+    },
+    []
+  );
         const res = await fetch(`/api/agro-weather?${params.toString()}`);
         if (!res.ok) {
           const err = (await res.json()) as { error?: string };
