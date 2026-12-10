@@ -266,6 +266,7 @@ export default function App() {
             });
           }
         }
+        
         const timeline = [-14, -7, 0].map((offset) => {
           const d = new Date(date + 'T12:00:00');
           d.setDate(d.getDate() + offset);
@@ -281,6 +282,7 @@ export default function App() {
             operationIds: [] as string[],
           };
         });
+        
           const computeNdvi = useCallback(
     async (farm: Farm, ops: FarmOperation[], passDate?: string) => {
       setLoadingNdvi(true);
