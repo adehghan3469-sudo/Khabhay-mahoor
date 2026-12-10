@@ -1,26 +1,40 @@
 import type { AgroWeatherData, DailyAgroForecast, HourlySprayingSlot } from '../types';
 
-function sprayStatus(temp: number, humidity: number, wind: number, precipProb: number): 'optimal' | 'caution' | 'unsafe' {
+function sprayStatus(
+  temp: number,
+  humidity: number,
+  wind: number,
+  precipProb: number
+): 'optimal' | 'caution' | 'unsafe' {
   if (precipProb >= 60 || wind >= 25 || temp >= 35 || temp <= 5) return 'unsafe';
   if (precipProb >= 30 || wind >= 18 || humidity < 25 || temp >= 32) return 'caution';
   return 'optimal';
 }
 
-export async function fetchAgroWeather(lat: number, lng: number, plantingDate?: string): Promise<AgroWeatherData> {
-  const url =
-    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
-    `&current=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code,shortwave_radiation,soil_temperature_0cm,soil_temperature_6cm,soil_temperature_18cm,soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_moisture_3_to_9cm` +
-    `&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,wind_speed_10m` +
-    `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration,weather_code,shortwave_radiation_sum` +
-    `&timezone=auto&forecast_days=7`;
-
+export async function fetchAgroWeather(lat: number, lng: number): Promise<AgroWeatherData> {
+  // از پروکسی Cloudflare استفاده می‌کنیم تا فیلتر ایران دور زده شود
+  const url = `/api/weather?lat=${encodeURIComponent(String(lat))}&lng=${encodeURIComponent(String(lng))}`;
   const res = await fetch(url);
-  if (!res.ok) throw new Error('خطا در دریافت داده از سرویس هواشناسی');
-  const data = await res.json();
+  const text = await res.text();
+
+  let data: any;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('پاسخ هواشناسی معتبر نبود. چند دقیقه بعد دوباره تلاش کنید.');
+  }
+
+  if (!res.ok || data?.error) {
+    throw new Error(data?.error || 'خطا در دریافت داده هواشناسی');
+  }
 
   const cur = data.current;
   const daily = data.daily;
   const hourly = data.hourly;
+
+  if (!cur || !daily) {
+    throw new Error('داده هواشناسی ناقص است');
+  }
 
   const hourlySpraying: HourlySprayingSlot[] = [];
   if (hourly?.time) {
@@ -32,7 +46,7 @@ export async function fetchAgroWeather(lat: number, lng: number, plantingDate?: 
       const t = hourly.time[i];
       hourlySpraying.push({
         time: t,
-        hourLabel: t.slice(11, 16),
+        hourLabel: String(t).slice(11, 16),
         temp,
         humidity,
         windSpeed: wind,
@@ -60,7 +74,7 @@ export async function fetchAgroWeather(lat: number, lng: number, plantingDate?: 
         precipSum: daily.precipitation_sum[i],
         precipProbMax: precipProb,
         windSpeedMax: wind,
-        et0: daily.et0_fao_evapotranspiration[i] ?? 0,
+        et0: daily.et0_fao_evapotranspiration?.[i] ?? 0,
         gdd,
         soilTemp6cm: cur.soil_temperature_6cm ?? 0,
         soilMoistureTop: (cur.soil_moisture_0_to_1cm ?? 0) * 100,
@@ -71,7 +85,12 @@ export async function fetchAgroWeather(lat: number, lng: number, plantingDate?: 
     }
   }
 
-  const sprayNow = sprayStatus(cur.temperature_2m, cur.relative_humidity_2m, cur.wind_speed_10m, 0);
+  const sprayNow = sprayStatus(
+    cur.temperature_2m,
+    cur.relative_humidity_2m,
+    cur.wind_speed_10m,
+    0
+  );
 
   return {
     location: { lat, lng, elevation: data.elevation },
@@ -104,11 +123,14 @@ export async function fetchAgroWeather(lat: number, lng: number, plantingDate?: 
             : 'به‌خاطر باد، دما یا احتمال بارش سمپاشی توصیه نمی‌شود.',
       frostRisk: cur.temperature_2m <= 2,
       heatStressRisk: cur.temperature_2m >= 35,
-      irrigationNeedMm: Math.max(0, (dailyForecast[0]?.et0 ?? 0) - (dailyForecast[0]?.precipSum ?? 0)),
+      irrigationNeedMm: Math.max(
+        0,
+        (dailyForecast[0]?.et0 ?? 0) - (dailyForecast[0]?.precipSum ?? 0)
+      ),
       cumulativeGdd,
       baseTempC: baseTemp,
     },
     hourlySpraying,
     daily: dailyForecast,
   };
-} 
+}
