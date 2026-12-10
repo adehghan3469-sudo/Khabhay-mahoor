@@ -281,12 +281,67 @@ export default function App() {
             operationIds: [] as string[],
           };
         });
+          const computeNdvi = useCallback(
+    async (farm: Farm, ops: FarmOperation[], passDate?: string) => {
+      setLoadingNdvi(true);
+      try {
+        const res = await fetch('/api/ndvi', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            polygon: farm.polygon,
+            to: passDate,
+          }),
+        });
+
+        const payload = await res.json();
+        if (!res.ok) {
+          throw new Error(payload?.error || 'خطا در دریافت سبزینگی ماهواره‌ای');
+        }
+
+        const timelineRaw = Array.isArray(payload.timeline) ? payload.timeline : [];
+        const timeline = timelineRaw.map((t: any) => ({
+          date: String(t.date),
+          meanNdvi: Number(t.meanNdvi ?? 0),
+          minNdvi: Number(t.minNdvi ?? 0),
+          maxNdvi: Number(t.maxNdvi ?? 0),
+          cloudCover: 0,
+          soilMoistureIndex: 0,
+          operationIds: [] as string[],
+        }));
+
+        const mean =
+          typeof payload.currentMeanNdvi === 'number'
+            ? payload.currentMeanNdvi
+            : timeline.length
+              ? timeline[timeline.length - 1].meanNdvi
+              : 0;
+
+        const selectedDate =
+          passDate ||
+          (timeline.length ? timeline[timeline.length - 1].date : new Date().toISOString().slice(0, 10));
+
+        // شبکه ساده برای نمایش روی نقشه (بر اساس میانگین واقعی)
+        const c = farm.centroid;
+        const gridCells = [];
+        for (let i = -1; i <= 1; i++) {
+          for (let j = -1; j <= 1; j++) {
+            gridCells.push({
+              lat: c.lat + i * 0.001,
+              lng: c.lng + j * 0.001,
+              latStep: 0.001,
+              lngStep: 0.001,
+              ndvi: mean,
+            });
+          }
+        }
+
         const result: NdviAnalysisResult = {
           farmId: farm.id,
-          satelliteSource: 'experimental-client',
-          resolutionMeters: 30,
+          satelliteSource: payload.source || 'sentinel-2-l2a',
+          resolutionMeters: 10,
           timeline,
-          selectedDate: date,
+          selectedDate,
           gridCells,
           operationImpacts: ops.slice(0, 5).map((op) => ({
             operationId: op.id,
@@ -294,17 +349,30 @@ export default function App() {
             type: op.type,
             performedAt: op.performedAt,
             materialName: op.materialName,
-            ndviBefore: mean - 0.05,
+            ndviBefore: mean,
             ndviAfter: mean,
-            delta: 0.05,
-            percentChange: 8,
-            verdict: 'positive' as const,
-            summaryText: 'تحلیل آزمایشی — داده ماهواره‌ای واقعی هنوز متصل نیست.',
+            delta: 0,
+            percentChange: 0,
+            verdict: 'neutral' as const,
+            summaryText: 'بر اساس داده واقعی Sentinel-2 (میانگین قطعه).',
           })),
           currentMeanNdvi: mean,
-          uniformityScore: 0.75,
+          uniformityScore: timeline.length
+            ? Math.max(
+                0,
+                1 -
+                  Math.abs(
+                    (timeline[timeline.length - 1].maxNdvi || mean) -
+                      (timeline[timeline.length - 1].minNdvi || mean)
+                  )
+              )
+            : 0.5,
         };
+
         setNdviData(result);
+      } catch (err) {
+        console.error(err);
+        // اگر ماهواره خطا داد، داده قبلی را نگه می‌داریم
       } finally {
         setLoadingNdvi(false);
       }
