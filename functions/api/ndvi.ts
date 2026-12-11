@@ -24,14 +24,19 @@ export async function onRequestPost(context: {
   try {
     const body = (await context.request.json()) as {
       polygon?: { lat: number; lng: number }[];
+      from?: string;
+      to?: string;
     };
     const polygon = body.polygon || [];
     if (polygon.length < 3) {
       return json({ error: 'پلیگون معتبر نیست' }, 400);
     }
-    return runNdvi(context.env, polygon);
+    return runNdvi(context.env, polygon, body.from, body.to);
   } catch (e) {
-    return json({ error: e instanceof Error ? e.message : 'بدنه درخواست نامعتبر است' }, 400);
+    return json(
+      { error: e instanceof Error ? e.message : 'بدنه درخواست نامعتبر است' },
+      400
+    );
   }
 }
 
@@ -44,7 +49,9 @@ function json(data: unknown, status = 200) {
 
 async function runNdvi(
   env: { COPERNICUS_CLIENT_ID: string; COPERNICUS_CLIENT_SECRET: string },
-  polygon: { lat: number; lng: number }[]
+  polygon: { lat: number; lng: number }[],
+  fromInput?: string,
+  toInput?: string
 ) {
   if (!env.COPERNICUS_CLIENT_ID || !env.COPERNICUS_CLIENT_SECRET) {
     return json({ error: 'کلید Copernicus روی سرور تنظیم نشده' }, 500);
@@ -63,11 +70,13 @@ async function runNdvi(
         }),
       }
     );
+
     const tokenData = (await tokenRes.json()) as {
       access_token?: string;
       error?: string;
       error_description?: string;
     };
+
     if (!tokenRes.ok || !tokenData.access_token) {
       return json(
         {
@@ -79,47 +88,78 @@ async function runNdvi(
     }
 
     const coords = polygon.map((p) => [p.lng, p.lat]);
-    const f = coords[0];
-    const l = coords[coords.length - 1];
-    if (f[0] !== l[0] || f[1] !== l[1]) coords.push([f[0], f[1]]);
+    const firstCoord = coords[0];
+    const lastCoord = coords[coords.length - 1];
+    if (firstCoord[0] !== lastCoord[0] || firstCoord[1] !== lastCoord[1]) {
+      coords.push([firstCoord[0], firstCoord[1]]);
+    }
 
-    const to = new Date().toISOString().slice(0, 10);
-    const fromD = new Date();
-    fromD.setDate(fromD.getDate() - 30);
-    const from = fromD.toISOString().slice(0, 10);
+    const to = toInput || new Date().toISOString().slice(0, 10);
+    const fromDate = new Date(to + 'T00:00:00Z');
+    fromDate.setDate(fromDate.getDate() - 30);
+    const from = fromInput || fromDate.toISOString().slice(0, 10);
 
     const evalscript = `//VERSION=3
-function setup(){return{input:[{bands:["B04","B08","SCL","dataMask"]}],output:[{id:"ndvi",bands:1,sampleType:"FLOAT32"},{id:"dataMask",bands:1}]}}
-function evaluatePixel(s){const ndvi=(s.B08-s.B04)/(s.B08+s.B04);const clear=[4,5,6,7].includes(s.SCL)?1:0;return{ndvi:[ndvi],dataMask:[s.dataMask*clear]}}`;
+function setup(){
+  return {
+    input: [{ bands: ["B04", "B08", "SCL", "dataMask"] }],
+    output: [
+      { id: "ndvi", bands: 1, sampleType: "FLOAT32" },
+      { id: "dataMask", bands: 1 }
+    ]
+  };
+}
+function evaluatePixel(s){
+  const ndvi = (s.B08 - s.B04) / (s.B08 + s.B04);
+  const clear = [4, 5, 6, 7].includes(s.SCL) ? 1 : 0;
+  return {
+    ndvi: [ndvi],
+    dataMask: [s.dataMask * clear]
+  };
+}`;
 
     const payload = {
       input: {
-        bounds: { geometry: { type: 'Polygon', coordinates: [coords] } },
+        bounds: {
+          geometry: {
+            type: 'Polygon',
+            coordinates: [coords],
+          },
+        },
         data: [
           {
             type: 'sentinel-2-l2a',
             dataFilter: {
-              timeRange: { from: from + 'T00:00:00Z', to: to + 'T23:59:59Z' },
+              timeRange: {
+                from: from + 'T00:00:00Z',
+                to: to + 'T23:59:59Z',
+              },
               maxCloudCoverage: 80,
             },
           },
         ],
       },
       aggregation: {
-        timeRange: { from: from + 'T00:00:00Z', to: to + 'T23:59:59Z' },
+        timeRange: {
+          from: from + 'T00:00:00Z',
+          to: to + 'T23:59:59Z',
+        },
         aggregationInterval: { of: 'P5D' },
         evalscript,
       },
     };
 
-    const statRes = await fetch('https://sh.dataspace.copernicus.eu/api/v1/statistics', {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer ' + tokenData.access_token,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
+    const statRes = await fetch(
+      'https://sh.dataspace.copernicus.eu/api/v1/statistics',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + tokenData.access_token,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      }
+    );
 
     const text = await statRes.text();
     let data: any = null;
@@ -130,7 +170,10 @@ function evaluatePixel(s){const ndvi=(s.B08-s.B04)/(s.B08+s.B04);const clear=[4,
     }
 
     if (!statRes.ok) {
-      return json({ error: 'خطا از سرویس Sentinel', details: data }, statRes.status);
+      return json(
+        { error: 'خطا از سرویس Sentinel', details: data },
+        statRes.status
+      );
     }
 
     const timeline = (data.data || [])
@@ -146,16 +189,16 @@ function evaluatePixel(s){const ndvi=(s.B08-s.B04)/(s.B08+s.B04);const clear=[4,
       })
       .filter(Boolean);
 
-    const last = timeline.length ? timeline[timeline.length - 1] : null;
+    const latest = timeline.length ? timeline[timeline.length - 1] : null;
 
     return json({
       source: 'sentinel-2-l2a',
       from,
       to,
-      currentMeanNdvi: last ? last.meanNdvi : null,
+      currentMeanNdvi: latest ? latest.meanNdvi : null,
       timeline,
     });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : 'خطای NDVI' }, 500);
   }
-  }
+}
